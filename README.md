@@ -7,9 +7,9 @@
 Plateforme permettant à des étudiants ou freelances de réserver des créneaux horaires dans des salles de coworking ou boxes de révision universitaires.
 
 ### 👥 Équipe
-- **Membre 1** : [Nom] - [Rôle]
-- **Membre 2** : [Nom] - [Rôle]
-- **Membre 3** : [Nom] - [Rôle]
+- **Membre 1** : GUENOUN MASTIGAS 
+- **Membre 2** : Boudrissa  YACINE
+- **Membre 3** : KIHAL WAIL 
 
 ## 🚀 Application Déployée
 
@@ -31,7 +31,7 @@ Plateforme permettant à des étudiants ou freelances de réserver des créneaux
 
 ### Backend
 - **Framework** : FastAPI
-- **Base de données** : PostgreSQL (Neon/Supabase)
+- **Base de données** : PostgreSQL (Supabase)
 - **ORM** : SQLAlchemy
 - **Tests** : pytest
 
