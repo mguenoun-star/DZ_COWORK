@@ -7,7 +7,7 @@
 Plateforme permettant à des étudiants ou freelances de réserver des créneaux horaires dans des salles de coworking ou boxes de révision universitaires.
 
 ### 👥 Équipe
-- **Membre 1** : [Nom] - [Rôle]
+- **Membre 1** : 
 - **Membre 2** : [Nom] - [Rôle]
 - **Membre 3** : [Nom] - [Rôle]
 
