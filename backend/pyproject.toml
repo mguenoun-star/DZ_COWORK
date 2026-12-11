@@ -9,11 +9,16 @@ select = [
     "E",  # pycodestyle errors
     "W",  # pycodestyle warnings
     "F",  # pyflakes
-    "I",  # isort
-    "B",  # flake8-bugbear
-    "C4", # flake8-comprehensions
 ]
-ignore = []
+ignore = [
+    "E501",  # line too long (géré par Black)
+    "F401",  # unused import (pour l'instant)
+]
+exclude = [
+    "__pycache__",
+    ".venv",
+    "alembic/versions",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

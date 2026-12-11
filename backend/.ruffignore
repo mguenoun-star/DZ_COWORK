@@ -1,0 +1,14 @@
+# Ignorer les fichiers générés
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Ignorer les migrations Alembic (pour l'instant)
+alembic/versions/
