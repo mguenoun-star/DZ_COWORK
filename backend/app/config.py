@@ -1,10 +1,14 @@
 from pydantic_settings import BaseSettings
-from typing import List
+from typing import List, Optional
 
 
 class Settings(BaseSettings):
-    # Database
-    DATABASE_URL: str = "postgresql://user:password@localhost:5432/dz_cowork"
+    # Database (Supabase PostgreSQL)
+    DATABASE_URL: str = "postgresql://postgres:password@db.pfcxybaxhwqcpkjrqxbf.supabase.co:5432/postgres"
+    
+    # Supabase
+    SUPABASE_URL: Optional[str] = "https://pfcxybaxhwqcpkjrqxbf.supabase.co"
+    SUPABASE_ANON_KEY: Optional[str] = "sb_publishable_hVZQ94Clc6AGrdvz-iCT-Q_VSq4kQMt"
     
     # JWT
     SECRET_KEY: str = "your-secret-key-change-in-production"
