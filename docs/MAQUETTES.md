@@ -117,12 +117,12 @@ Objectif : Trouver une salle libre pour une date et un créneau horaire donnés,
 |  Résultats disponibles (2 salles trouvées) :                                      |
 |  +-----------------------------------------------------------------------------+  |
 |  | Salle Cowork Atlas  (8 pers.) — Wi-Fi, Projecteur, Tableau blanc            |  |
-|  | Base : 1600 DA (2h)  -->  Tarif estimé : 784 DA (-30% creux, -30% univ.)    |  |
+|  | Base : 1600 DA (2h)  -->  Tarif estimé : 1 120 DA (-30% non cumulable)        |  |
 |  |                                              [ Réserver ce créneau  --> ]   |  |
 |  +-----------------------------------------------------------------------------+  |
 |  +-----------------------------------------------------------------------------+  |
 |  | Salle Projet Horizon (6 pers.) — Wi-Fi, Tableau blanc                       |  |
-|  | Base : 1200 DA (2h)  -->  Tarif estimé : 588 DA (-30% creux, -30% univ.)    |  |
+|  | Base : 1200 DA (2h)  -->  Tarif estimé : 840 DA (-30% non cumulable)          |  |
 |  |                                              [ Réserver ce créneau  --> ]   |  |
 |  +-----------------------------------------------------------------------------+  |
 |                                                                                   |
@@ -159,11 +159,10 @@ Objectif : Présenter le récapitulatif complet et le détail du prix dynamique 
 |                 +-----------------------------------------------+                 |
 |                 | Détail du tarif :                             |                 |
 |                 |   Tarif de base (2h × 800 DA) :   1 600 DA    |                 |
-|                 |   Réduction heures creuses (08h-11h) : -30 %  |                 |
-|                 |   Réduction email universitaire      : -30 %  |                 |
-|                 |   Supplément week-end / jour férié   :   0 %  |                 |
+|                 |   Majoration week-end / férié      :     0 %  |                 |
+|                 |   Remise (08h-11h ou univ., non cum.): -30 %  |                 |
 |                 |   -----------------------------------------   |                 |
-|                 |   TOTAL À PAYER :                   784 DA    |                 |
+|                 |   TOTAL À PAYER :                 1 120 DA    |                 |
 |                 +-----------------------------------------------+                 |
 |                 | Quota : 1 / 2 réservations actives utilisées  |                 |
 |                 |                                               |                 |
@@ -203,7 +202,7 @@ Objectif : Permettre à l'utilisateur de suivre ses réservations actives (dans 
 |  +-----------------------------------------------------------------------------+  |
 |  | #RES-1042  |  Salle Cowork Atlas                              [ CONFIRMEE ] |  |
 |  | 📅 Lundi 14 Décembre 2026   ⏰ 09:00 → 11:00 (2h)                           |  |
-|  | 💰 Montant : 784 DA (Heures creuses + Étudiant)                             |  |
+|  | 💰 Montant : 1 120 DA (Remise -30% heures creuses / étudiant)                  |  |
 |  |                                               [ ❌ Annuler la réservation ] |  |
 |  +-----------------------------------------------------------------------------+  |
 |                                                                                   |
