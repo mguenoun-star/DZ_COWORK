@@ -138,4 +138,4 @@ npm run test
 
 ## 📄 Licence
 
-Projet académique - ESI 2025/2026
+Projet académique - ESTIN 2026/2027
