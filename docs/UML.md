@@ -46,40 +46,167 @@ flowchart LR
 
 ---
 
-## 2. Diagramme de Séquence — Réservation d'un Créneau
+
+## 2. Diagramme de Classes (Modèle de Données & Domaine)
+
+```mermaid
+classDiagram
+  class User {
+    +UUID id
+    +String fullName
+    +String email
+    +String passwordHash
+    +UserRole role
+    +DateTime createdAt
+    +isUniversityEmail() bool
+  }
+
+  class Room {
+    +UUID id
+    +String name
+    +RoomType roomType
+    +int capacity
+    +int hourlyRateDzd
+    +String[] equipments
+    +String floorLabel
+    +bool closedOnHolidays
+    +bool isActive
+  }
+
+  class Reservation {
+    +UUID id
+    +UUID userId
+    +UUID roomId
+    +DateTime startAt
+    +DateTime endAt
+    +ReservationStatus status
+    +int basePriceDzd
+    +decimal discountRate
+    +int finalPriceDzd
+    +String[] pricingNotes
+    +String purpose
+    +canTransitionTo(target, now, role) bool
+  }
+
+  class PublicHoliday {
+    +Date holidayDate
+    +String nameFr
+    +String nameAr
+    +String holidayType
+    +bool closeRoomsByDefault
+    +String source
+  }
+
+  User "1" --> "0..*" Reservation : effectue
+  Room "1" --> "0..*" Reservation : concerne
+  PublicHoliday "0..*" ..> "0..*" Room : conditionne ouverture/tarif
+```
+
+---
+
+## 3. Diagramme de Séquence (Flux critique : Réservation Atomique)
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor Etudiant as Étudiant
-    participant Frontend
-    participant Backend
-    participant BDD as BDD (PostgreSQL)
+  autonumber
+  actor Client as Navigateur (React)
+  participant Route as API Router (/api/reservations)
+  participant Service as ReservationService
+  participant Holiday as HolidayService
+  participant DB as PostgreSQL (Supabase)
 
-    Etudiant->>Frontend: Sélectionne salle + créneau (startAt, endAt) et clique sur "Confirmer"
-    Frontend->>Backend: POST /api/v1/reservations (JWT, salle_id, startAt, endAt)
-
-    Note over Backend: Validation JWT, bornes horaires (08h00-22h00 UTC+1) et jours fériés
-
-    Backend->>BDD: BEGIN + FOR UPDATE (user, room)
-    Backend->>BDD: SELECT COUNT(*) réservations actives (user_id)
-    BDD-->>Backend: Nombre de réservations actives (vérifie quota < 2)
-
-    Note over Backend: Calcul tarif dynamique (+20% week-end/férié, -30% 08h-11h ou email univ.)
-
-    Backend->>BDD: INSERT INTO reservations (contrainte GiST tstzrange)
-
-    alt 201 Created — Contrainte GiST OK (aucun chevauchement)
-        BDD-->>Backend: Ligne insérée (reservation_id, statut = CONFIRMEE)
-        Backend->>BDD: COMMIT
-        BDD-->>Backend: Transaction validée
-        Backend-->>Frontend: HTTP 201 Created {id, salle, startAt, endAt, montant, statut}
-        Frontend-->>Etudiant: Affiche confirmation et met à jour "Mes réservations"
-    else 409 Conflict — Conflit 23P01 (chevauchement détecté par la BDD)
-        BDD-->>Backend: Erreur ExclusionViolation 23P01 (SLOT_OVERLAP)
-        Backend->>BDD: ROLLBACK
-        BDD-->>Backend: Transaction annulée
-        Backend-->>Frontend: HTTP 409 Conflict {"code": "SLOT_OVERLAP", "detail": "Créneau déjà réservé"}
-        Frontend-->>Etudiant: Affiche alerte de conflit et propose d'actualiser
+  Client->>Route: POST /api/reservations (Bearer JWT, roomId, startAt, endAt)
+  Route->>Service: createReservation(userId, email, roomId, startAt, endAt)
+  Service->>Service: validateSlotBounds([startAt, endAt) UTC+1)
+  Service->>Holiday: getAllKnownHolidays(year)
+  alt Cache expiré
+    Holiday-->>NagerDate: GET /PublicHolidays/{year}/DZ (timeout 2000ms)
+    alt Timeout ou erreur
+      Holiday->>Holiday: Fallback data/jours_feries_dz.json
     end
+  end
+  Service->>Service: calculateDynamicPrice(-30% creux/uni, +20% WE/férié)
+  Service->>DB: BEGIN TRANSACTION
+  Service->>DB: SELECT id FROM users WHERE id=$1 FOR UPDATE
+  Service->>DB: SELECT id FROM rooms WHERE id=$1 FOR UPDATE
+  Service->>DB: SELECT COUNT(*) active WHERE user_id=$1
+  alt Quota >= 2
+    DB-->>Service: activeCount >= 2
+    Service->>DB: ROLLBACK
+    Service-->>Client: 409 Conflict (QUOTA_EXCEEDED)
+  else Quota < 2
+    Service->>DB: INSERT INTO reservations (...)
+    alt Violation EXCLUDE USING gist (23P01)
+      DB-->>Service: Error 23P01 (chevauchement [start, end))
+      Service->>DB: ROLLBACK
+      Service-->>Client: 409 Conflict (SLOT_OVERLAP)
+    else Succès
+      DB-->>Service: COMMIT
+      Service-->>Client: 201 Created (ReservationEntity)
+    end
+  end
+```
+
+---
+
+## 4. Diagramme d'États-Transitions (Cycle de vie d'une Réservation)
+
+```mermaid
+stateDiagram-v2
+  [*] --> EN_ATTENTE : Création différée
+  [*] --> CONFIRMEE : Création directe atomique [quota < 2 et sans chevauchement]
+
+  EN_ATTENTE --> CONFIRMEE : Validation [gestionnaire]
+  EN_ATTENTE --> ANNULEE : Annulation [acteur=propriétaire ET now < startAt, ou gestionnaire]
+
+  CONFIRMEE --> TERMINEE : Clôture [now >= endAt ou gestionnaire]
+  CONFIRMEE --> ANNULEE : Annulation [now < startAt pour étudiant / sans limite pour gestionnaire]
+
+  TERMINEE --> [*]
+  ANNULEE --> [*]
+```
+
+---
+
+## 5. Diagramme d'Activité (Anti-chevauchement & Tarification Dynamique)
+
+```mermaid
+flowchart TD
+  Start([Requête réservation startAt, endAt]) --> ValidBounds{startAt < endAt et 08h00-22h00 UTC+1 ?}
+  ValidBounds -- Non --> Err422([Rejet 422 ValidationError])
+  ValidBounds -- Oui --> LoadHoliday[Charger jours fériés Nager.Date ou fallback JSON]
+  LoadHoliday --> CheckClosed{Jour férié ET salle fermée ?}
+  CheckClosed -- Oui --> ErrHoliday([Rejet 409 ROOM_CLOSED_HOLIDAY])
+  CheckClosed -- Non --> BaseCalc[Calculer base = tarif_horaire x durée]
+  BaseCalc --> CheckWE{Vendredi/Samedi OU Jour férié ?}
+  CheckWE -- Oui --> Add20[Appliquer majoration +20%]
+  CheckWE -- Non --> CheckDisc
+  Add20 --> CheckDisc{Créneau dans 08h-11h OU email universitaire ?}
+  CheckDisc -- Oui --> Sub30[Appliquer remise -30% non cumulable]
+  CheckDisc -- Non --> BeginTx
+  Sub30 --> BeginTx[BEGIN + FOR UPDATE user & room]
+  BeginTx --> CheckQuota{Réservations actives < 2 ?}
+  CheckQuota -- Non --> RollbackQuota([ROLLBACK + 409 QUOTA_EXCEEDED])
+  CheckQuota -- Oui --> InsertDB[INSERT INTO reservations]
+  InsertDB --> GistCheck{Contrainte GiST tstzrange OK ?}
+  GistCheck -- Conflit 23P01 --> RollbackOverlap([ROLLBACK + 409 SLOT_OVERLAP])
+  GistCheck -- Succès --> CommitTx([COMMIT + 201 Created])
+```
+
+---
+
+## 6. Diagramme de Déploiement (Architecture Gratuite en Ligne)
+
+```mermaid
+flowchart LR
+  User["Navigateur Client (Desktop / Mobile)"]
+  Vercel["Frontend React + Vite (Vercel / Cloudflare Pages)"]
+  Render["Backend API Express/Node (Render Web Service Gratuit)"]
+  Supabase["PostgreSQL + btree_gist (Supabase Gratuit)"]
+  Nager["API Publique Nager.Date"]
+
+  User -->|"HTTPS (TLS 1.3)"| Vercel
+  User -->|"HTTPS / REST JSON (JWT Bearer)"| Render
+  Render -->|"PostgreSQL sur TLS (Pooler port 6543)"| Supabase
+  Render -->|"HTTPS GET timeout 2s (avec fallback local JSON)"| Nager
 ```
