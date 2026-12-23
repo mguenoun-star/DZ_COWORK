@@ -153,11 +153,8 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-  [*] --> EN_ATTENTE : Création différée
   [*] --> CONFIRMEE : Création directe atomique [quota < 2 et sans chevauchement]
 
-  EN_ATTENTE --> CONFIRMEE : Validation [gestionnaire]
-  EN_ATTENTE --> ANNULEE : Annulation [acteur=propriétaire ET now < startAt, ou gestionnaire]
 
   CONFIRMEE --> TERMINEE : Clôture [now >= endAt ou gestionnaire]
   CONFIRMEE --> ANNULEE : Annulation [now < startAt pour étudiant / sans limite pour gestionnaire]
