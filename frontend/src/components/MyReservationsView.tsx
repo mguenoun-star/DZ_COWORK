@@ -178,7 +178,7 @@ export function MyReservationsView({ lang, onRequireAuth, onGoExplore }: MyReser
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filtered.map((res) => {
                   const canCancel =
-                    (res.status === 'CONFIRMEE' || res.status === 'EN_ATTENTE') &&
+                    res.status === 'CONFIRMEE' &&
                     new Date(res.startAt).getTime() > Date.now();
 
                   return (
