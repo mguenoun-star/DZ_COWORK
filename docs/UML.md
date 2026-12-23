@@ -85,6 +85,7 @@ classDiagram
     +int finalPriceDzd
     +String[] pricingNotes
     +String purpose
+    +DateTime createdAt
     +canTransitionTo(target, now, role) bool
   }
 
@@ -97,10 +98,36 @@ classDiagram
     +String source
   }
 
+  class UserRole {
+    <<enumeration>>
+    ETUDIANT
+    GESTIONNAIRE
+  }
+
+  class RoomType {
+    <<enumeration>>
+    OPEN_SPACE
+    BOX_REVISION
+    SALLE_REUNION
+    LABO_TECH
+  }
+
+  class ReservationStatus {
+    <<enumeration>>
+    CONFIRMEE
+    ANNULEE
+    TERMINEE
+  }
+
+  User ..> UserRole : role
+  Room ..> RoomType : roomType
+  Reservation ..> ReservationStatus : status
   User "1" --> "0..*" Reservation : effectue
   Room "1" --> "0..*" Reservation : concerne
   PublicHoliday "0..*" ..> "0..*" Room : conditionne ouverture/tarif
 ```
+
+> Reste à implémenter : `PublicHoliday`, `isUniversityEmail()` et `canTransitionTo()`.
 
 ---
 
