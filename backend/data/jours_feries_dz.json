@@ -1,0 +1,14 @@
+[
+  {"date": "2027-01-01", "name_fr": "Nouvel An", "name_ar": "رأس السنة الميلادية", "type": "NATIONAL"},
+  {"date": "2027-01-12", "name_fr": "Yennayer", "name_ar": "رأس السنة الأمازيغية", "type": "NATIONAL"},
+  {"date": "2027-03-10", "name_fr": "Aïd el-Fitr (1er jour)", "name_ar": "عيد الفطر", "type": "RELIGIEUX"},
+  {"date": "2027-03-11", "name_fr": "Aïd el-Fitr (2e jour)", "name_ar": "عيد الفطر", "type": "RELIGIEUX"},
+  {"date": "2027-05-01", "name_fr": "Fête du Travail", "name_ar": "عيد العمال", "type": "NATIONAL"},
+  {"date": "2027-05-16", "name_fr": "Aïd el-Adha (1er jour)", "name_ar": "عيد الأضحى", "type": "RELIGIEUX"},
+  {"date": "2027-05-17", "name_fr": "Aïd el-Adha (2e jour)", "name_ar": "عيد الأضحى", "type": "RELIGIEUX"},
+  {"date": "2027-06-06", "name_fr": "Awal Mouharram", "name_ar": "رأس السنة الهجرية", "type": "RELIGIEUX"},
+  {"date": "2027-06-15", "name_fr": "Achoura", "name_ar": "عاشوراء", "type": "RELIGIEUX"},
+  {"date": "2027-07-05", "name_fr": "Fête de l'Indépendance", "name_ar": "عيد الاستقلال", "type": "NATIONAL"},
+  {"date": "2027-08-15", "name_fr": "Mawlid Ennabaoui", "name_ar": "المولد النبوي", "type": "RELIGIEUX"},
+  {"date": "2027-11-01", "name_fr": "Fête de la Révolution", "name_ar": "عيد الثورة", "type": "NATIONAL"}
+]
