@@ -17,7 +17,7 @@ ignore = [
 exclude = [
     "__pycache__",
     ".venv",
-    "alembic/versions",
+    "migrations/versions",
 ]
 
 [tool.pytest.ini_options]

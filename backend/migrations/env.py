@@ -14,16 +14,15 @@ from app.config import settings
 from app.database import Base
 
 # Import all models here to ensure they're registered with Base
-# from app.models.user import User
-# from app.models.salle import Salle
-# from app.models.reservation import Reservation
+from app.models import PublicHoliday, Reservation, Room, User
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
 # Override sqlalchemy.url with our config
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# % est doublé car le fichier de config Alembic le traite comme un caractère spécial
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
