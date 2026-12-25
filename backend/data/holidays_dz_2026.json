@@ -1,0 +1,86 @@
+[
+  {
+    "date": "2026-01-01",
+    "name_fr": "Jour de l'An",
+    "name_ar": "رأس السنة الميلادية",
+    "type": "Public",
+    "close_rooms": true
+  },
+  {
+    "date": "2026-01-12",
+    "name_fr": "Yennayer (Nouvel An Amazigh)",
+    "name_ar": "ينّاير (رأس السنة الأمازيغية)",
+    "type": "National",
+    "close_rooms": false
+  },
+  {
+    "date": "2026-05-01",
+    "name_fr": "Fête du Travail",
+    "name_ar": "عيد العمال",
+    "type": "Public",
+    "close_rooms": true
+  },
+  {
+    "date": "2026-07-05",
+    "name_fr": "Fête de l'Indépendance",
+    "name_ar": "عيد الاستقلال",
+    "type": "National",
+    "close_rooms": true
+  },
+  {
+    "date": "2026-11-01",
+    "name_fr": "Anniversaire de la Révolution",
+    "name_ar": "ذكرى اندلاع الثورة",
+    "type": "National",
+    "close_rooms": true
+  },
+  {
+    "date": "2026-03-05",
+    "name_fr": "Aïd el-Fitr (estimé)",
+    "name_ar": "عيد الفطر",
+    "type": "Religious",
+    "close_rooms": true
+  },
+  {
+    "date": "2026-03-06",
+    "name_fr": "Aïd el-Fitr - Jour 2",
+    "name_ar": "عيد الفطر - اليوم الثاني",
+    "type": "Religious",
+    "close_rooms": true
+  },
+  {
+    "date": "2026-05-12",
+    "name_fr": "Aïd el-Adha (estimé)",
+    "name_ar": "عيد الأضحى",
+    "type": "Religious",
+    "close_rooms": true
+  },
+  {
+    "date": "2026-05-13",
+    "name_fr": "Aïd el-Adha - Jour 2",
+    "name_ar": "عيد الأضحى - اليوم الثاني",
+    "type": "Religious",
+    "close_rooms": true
+  },
+  {
+    "date": "2026-06-02",
+    "name_fr": "Nouvel An Hégirien (estimé)",
+    "name_ar": "رأس السنة الهجرية",
+    "type": "Religious",
+    "close_rooms": true
+  },
+  {
+    "date": "2026-08-11",
+    "name_fr": "Achoura (estimé)",
+    "name_ar": "عاشوراء",
+    "type": "Religious",
+    "close_rooms": false
+  },
+  {
+    "date": "2026-10-10",
+    "name_fr": "Mawlid Annabawi (estimé)",
+    "name_ar": "المولد النبوي",
+    "type": "Religious",
+    "close_rooms": true
+  }
+]

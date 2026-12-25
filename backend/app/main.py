@@ -33,8 +33,10 @@ async def health_check():
     return {"status": "healthy"}
 
 
-# TODO: Inclure les routers
-# from app.routes import auth, rooms, reservations
-# app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
-# app.include_router(rooms.router, prefix="/api/v1/rooms", tags=["rooms"])
-# app.include_router(reservations.router, prefix="/api/v1/reservations", tags=["reservations"])
+# Include routers
+from app.routes import auth_router, rooms_router, reservations_router, holidays_router
+
+app.include_router(auth_router, prefix=f"{settings.API_V1_PREFIX}")
+app.include_router(rooms_router, prefix=f"{settings.API_V1_PREFIX}")
+app.include_router(reservations_router, prefix=f"{settings.API_V1_PREFIX}")
+app.include_router(holidays_router, prefix=f"{settings.API_V1_PREFIX}")

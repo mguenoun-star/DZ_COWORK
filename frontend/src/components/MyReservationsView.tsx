@@ -1,237 +1,208 @@
-import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { ApiClientError, api, type ReservationDto } from '../api/client';
-import { useAuth } from '../../context/AuthContext';
-import { toAlgeriaParts } from '../domain/bookingRules';
-import { translations, type Lang } from '../i18n/translations';
+import { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { api, type Reservation, type Room, getStatusLabel, getStatusColor, formatDZD, getRoomTypeLabel } from '../api/client';
 
-interface MyReservationsViewProps {
-  lang: Lang;
-  onRequireAuth: () => void;
-  onGoExplore: () => void;
-}
+export default function MyReservationsView() {
+  const { token, refreshQuota } = useAuth();
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [rooms, setRooms] = useState<Record<number, Room>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-export function MyReservationsView({ lang, onRequireAuth, onGoExplore }: MyReservationsViewProps) {
-  const { user, token, activeCount, maxQuota, refreshQuota } = useAuth();
-  const t = translations[lang];
+  useEffect(() => {
+    loadReservations();
+  }, [token]);
 
-  const [reservations, setReservations] = useState<ReservationDto[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'CONFIRMEE' | 'ANNULEE'>('ALL');
-  const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
-
-  const loadMine = useCallback(async () => {
+  const loadReservations = async () => {
     if (!token) return;
-    setLoading(true);
-    setError(null);
+
     try {
-      const res = await api.myReservations(token);
-      setReservations(res.reservations);
-      await refreshQuota();
+      setLoading(true);
+      const data = await api.getMyReservations(true, token);
+      setReservations(data);
+
+      // Load room details
+      const roomsData = await api.listRooms();
+      const roomsMap: Record<number, Room> = {};
+      roomsData.forEach(room => {
+        roomsMap[room.id] = room;
+      });
+      setRooms(roomsMap);
+      
+      setError('');
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Erreur de chargement.');
+      setError('Erreur lors du chargement des réservations');
+      console.error(err);
     } finally {
       setLoading(false);
     }
-  }, [token, refreshQuota]);
+  };
 
-  useEffect(() => {
-    loadMine();
-  }, [loadMine]);
-
-  async function handleCancel(id: string) {
+  const handleCancel = async (reservationId: number) => {
     if (!token) return;
-    setCancellingId(id);
-    setError(null);
-    setFeedback(null);
-    try {
-      await api.cancelReservation(id, token);
-      setFeedback('Réservation annulée. Votre créneau et votre quota ont été libérés.');
-      await loadMine();
-    } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Annulation impossible.');
-    } finally {
-      setCancellingId(null);
-    }
-  }
+    if (!confirm('Voulez-vous vraiment annuler cette réservation ?')) return;
 
-  if (!user || !token) {
+    try {
+      await api.cancelReservation(reservationId, token);
+      await loadReservations();
+      await refreshQuota();
+    } catch (err) {
+      alert('Erreur lors de l\'annulation');
+    }
+  };
+
+  if (loading) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-4">
-        <h1 className="text-xl font-bold text-slate-900">{t.navMyBookings}</h1>
-        <p className="text-sm text-slate-600">
-          Connectez-vous pour consulter vos réservations et gérer votre quota actif.
-        </p>
-        <button
-          type="button"
-          onClick={onRequireAuth}
-          className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg cursor-pointer"
-        >
-          {t.signIn}
-        </button>
+      <div className="text-center py-12">
+        <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <p className="mt-4 text-gray-600">Chargement...</p>
       </div>
     );
   }
 
-  const formatSlot = (startAt: string, endAt: string) => {
-    const s = toAlgeriaParts(startAt);
-    const e = toAlgeriaParts(endAt);
-    const sTime = `${String(s.hour).padStart(2, '0')}:${String(s.minute).padStart(2, '0')}`;
-    const eTime = `${String(e.hour).padStart(2, '0')}:${String(e.minute).padStart(2, '0')}`;
-    return `${s.dateStr} · [${sTime}, ${eTime}) UTC+1`;
-  };
+  if (error) {
+    return (
+      <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+        <p className="text-red-800">{error}</p>
+      </div>
+    );
+  }
 
-  const filtered = reservations.filter((r) => statusFilter === 'ALL' || r.status === statusFilter);
+  if (reservations.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        <h3 className="mt-4 text-lg font-medium text-gray-900">Aucune réservation</h3>
+        <p className="mt-2 text-gray-500">Explorez nos salles pour faire votre première réservation</p>
+      </div>
+    );
+  }
+
+  const activeReservations = reservations.filter(r => r.status === 'PENDING' || r.status === 'CONFIRMED');
+  const pastReservations = reservations.filter(r => r.status === 'CANCELLED' || r.status === 'COMPLETED');
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{t.navMyBookings}</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Compte : {user.fullName} ({user.email})
-          </p>
-        </div>
+    <div>
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">Mes réservations</h1>
+        <p className="text-gray-600">
+          Gérez vos réservations actives et consultez l'historique
+        </p>
+      </div>
 
-        <div className="flex items-center gap-3">
-          <div className="px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-mono-tabular">
-            {t.quotaLabel} : <strong>{activeCount}</strong> / {maxQuota}
+      {/* Active Reservations */}
+      {activeReservations.length > 0 && (
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">
+            Réservations actives ({activeReservations.length})
+          </h2>
+          <div className="space-y-4">
+            {activeReservations.map((reservation) => {
+              const room = rooms[reservation.room_id];
+              const startDate = new Date(reservation.start_time);
+              const endDate = new Date(reservation.end_time);
+
+              return (
+                <div key={reservation.id} className="bg-white border border-gray-200 rounded-lg p-6">
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <h3 className="text-lg font-semibold text-gray-900">
+                          {room?.name || `Salle #${reservation.room_id}`}
+                        </h3>
+                        <span className={`px-2 py-1 text-xs font-medium rounded bg-${getStatusColor(reservation.status)}-100 text-${getStatusColor(reservation.status)}-800`}>
+                          {getStatusLabel(reservation.status)}
+                        </span>
+                      </div>
+                      
+                      {room && (
+                        <p className="text-sm text-gray-600 mb-3">
+                          {getRoomTypeLabel(room.room_type)} - Capacité: {room.capacity} personnes
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="text-gray-500">Début:</span>
+                          <p className="font-medium">{startDate.toLocaleString('fr-FR')}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-500">Fin:</span>
+                          <p className="font-medium">{endDate.toLocaleString('fr-FR')}</p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 pt-3 border-t">
+                        <p className="text-lg font-bold text-blue-600">
+                          {formatDZD(reservation.total_price)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {(reservation.status === 'PENDING' || reservation.status === 'CONFIRMED') && (
+                      <button
+                        onClick={() => handleCancel(reservation.id)}
+                        className="ml-4 px-4 py-2 bg-red-50 text-red-700 text-sm font-medium rounded-lg hover:bg-red-100 transition-colors"
+                      >
+                        Annuler
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <button
-            type="button"
-            onClick={loadMine}
-            aria-label="Actualiser mes réservations"
-            className="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg text-slate-700 cursor-pointer"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
-        {(
-          [
-            ['ALL', 'Toutes'],
-            ['CONFIRMEE', 'Confirmées'],
-            ['ANNULEE', 'Annulées'],
-          ] as const
-        ).map(([val, label]) => (
-          <button
-            key={val}
-            type="button"
-            onClick={() => setStatusFilter(val)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-              statusFilter === val ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {feedback && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-900 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{feedback}</span>
         </div>
       )}
 
-      {error && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-900 flex items-center gap-2" role="alert">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
+      {/* Past Reservations */}
+      {pastReservations.length > 0 && (
+        <div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">
+            Historique ({pastReservations.length})
+          </h2>
+          <div className="space-y-4">
+            {pastReservations.map((reservation) => {
+              const room = rooms[reservation.room_id];
+              const startDate = new Date(reservation.start_time);
+              const endDate = new Date(reservation.end_time);
 
-      {loading ? (
-        <div className="space-y-3">
-          {[1, 2].map((i) => (
-            <div key={i} className="h-24 bg-white border border-slate-200 rounded-xl animate-pulse" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-4">
-          <p className="text-sm text-slate-600">{t.noBookings}</p>
-          <button
-            type="button"
-            onClick={onGoExplore}
-            className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg cursor-pointer"
-          >
-            {t.exploreRoomsCta}
-          </button>
-        </div>
-      ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-3 px-4">Salle</th>
-                  <th className="py-3 px-4">Créneau (Algérie)</th>
-                  <th className="py-3 px-4">Tarif</th>
-                  <th className="py-3 px-4">Statut</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {filtered.map((res) => {
-                  const canCancel =
-                    res.status === 'CONFIRMEE' &&
-                    new Date(res.startAt).getTime() > Date.now();
+              return (
+                <div key={reservation.id} className="bg-gray-50 border border-gray-200 rounded-lg p-6 opacity-75">
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <h3 className="text-lg font-semibold text-gray-700">
+                          {room?.name || `Salle #${reservation.room_id}`}
+                        </h3>
+                        <span className={`px-2 py-1 text-xs font-medium rounded bg-${getStatusColor(reservation.status)}-100 text-${getStatusColor(reservation.status)}-800`}>
+                          {getStatusLabel(reservation.status)}
+                        </span>
+                      </div>
 
-                  return (
-                    <tr key={res.id} className="hover:bg-slate-50/60">
-                      <td className="py-3.5 px-4">
-                        <p className="font-semibold text-slate-900">{res.roomName || res.roomId}</p>
-                        {res.purpose && <p className="text-xs text-slate-500 mt-0.5">{res.purpose}</p>}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono-tabular text-xs text-slate-700">
-                        {formatSlot(res.startAt, res.endAt)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-mono-tabular font-semibold text-slate-900">
-                          {res.finalPriceDzd} DZD
-                        </span>
-                        {res.pricingNotes.length > 0 && (
-                          <span className="block text-xs text-teal-700 mt-0.5">
-                            {res.pricingNotes.join(' · ')}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`text-xs font-semibold px-2 py-0.5 rounded border ${
-                            res.status === 'CONFIRMEE'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : res.status === 'ANNULEE'
-                                ? 'bg-slate-100 text-slate-600 border-slate-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200'
-                          }`}
-                        >
-                          {res.status}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        {canCancel ? (
-                          <button
-                            type="button"
-                            disabled={cancellingId === res.id}
-                            onClick={() => handleCancel(res.id)}
-                            className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg cursor-pointer"
-                          >
-                            {cancellingId === res.id ? 'Annulation...' : t.cancelBooking}
-                          </button>
-                        ) : (
-                          <span className="text-xs text-slate-400">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="text-gray-500">Début:</span>
+                          <p className="font-medium text-gray-700">{startDate.toLocaleString('fr-FR')}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-500">Fin:</span>
+                          <p className="font-medium text-gray-700">{endDate.toLocaleString('fr-FR')}</p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 pt-3 border-t border-gray-300">
+                        <p className="text-lg font-bold text-gray-600">
+                          {formatDZD(reservation.total_price)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

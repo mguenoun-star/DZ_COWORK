@@ -1,152 +1,154 @@
-import { RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { api, type HolidaySyncReport } from '../api/client';
-import { translations, type Lang } from '../i18n/translations';
+import { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { api, type PublicHoliday } from '../api/client';
 
-interface HolidaysViewProps {
-  lang: Lang;
-}
-
-export function HolidaysView({ lang }: HolidaysViewProps) {
-  const t = translations[lang];
+export default function HolidaysView() {
+  const { token, isManager } = useAuth();
+  const [holidays, setHolidays] = useState<PublicHoliday[]>([]);
   const [year, setYear] = useState(2026);
-  const [report, setReport] = useState<HolidaySyncReport | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState('');
 
-  const loadHolidays = useCallback(async (targetYear: number, force = false) => {
-    setLoading(true);
-    setError(null);
+  useEffect(() => {
+    loadHolidays();
+  }, [year]);
+
+  const loadHolidays = async () => {
     try {
-      const res = await api.getHolidays(targetYear, force);
-      setReport(res);
-    } catch {
-      setError('Impossible de charger le calendrier des jours fériés.');
+      setLoading(true);
+      const data = await api.listHolidays(year);
+      setHolidays(data.holidays);
+      setError('');
+    } catch (err) {
+      setError('Erreur lors du chargement des jours fériés');
+      console.error(err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  };
 
-  useEffect(() => {
-    loadHolidays(year);
-  }, [year, loadHolidays]);
+  const handleSync = async () => {
+    if (!token) return;
+
+    try {
+      setSyncing(true);
+      const result = await api.syncHolidays(year, token);
+      alert(`✓ Synchronisation réussie: ${result.total_holidays} jours fériés`);
+      await loadHolidays();
+    } catch (err) {
+      alert('Erreur lors de la synchronisation');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="text-center py-12">
+        <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <p className="mt-4 text-gray-600">Chargement...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+        <p className="text-red-800">{error}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+    <div>
+      <div className="mb-8 flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{t.holidaysTitle}</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Intégration Nager.Date (timeout 2s + cache 6h) avec repli automatique sur{' '}
-            <code className="font-mono-tabular text-xs bg-slate-100 px-1.5 py-0.5 rounded">
-              data/jours_feries_dz.json
-            </code>
-            .
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Jours fériés</h1>
+          <p className="text-gray-600">
+            Calendrier des jours fériés en Algérie - Tarif +20% appliqué
           </p>
         </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-            {[2026, 2027].map((y) => (
-              <button
-                key={y}
-                type="button"
-                onClick={() => setYear(y)}
-                className={`px-3 py-1.5 text-xs font-mono-tabular font-semibold rounded-md cursor-pointer ${
-                  year === y ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {y}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => loadHolidays(year, true)}
-            className="px-3.5 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg flex items-center gap-2 whitespace-nowrap cursor-pointer"
+        
+        <div className="flex items-center gap-4">
+          <select
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>{t.refreshHolidays}</span>
-          </button>
+            <option value={2025}>2025</option>
+            <option value={2026}>2026</option>
+            <option value={2027}>2027</option>
+          </select>
+
+          {isManager && (
+            <button
+              onClick={handleSync}
+              disabled={syncing}
+              className="px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+            >
+              {syncing ? 'Synchronisation...' : '🔄 Synchroniser'}
+            </button>
+          )}
         </div>
       </div>
 
-      {report && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <p className="text-xs text-slate-500">Mode actif</p>
-            <p className="text-sm font-bold text-slate-900 mt-1">
-              {report.source === 'NAGER_AND_LOCAL'
-                ? 'Nager.Date + Fallback Local'
-                : 'Fallback Local (jours_feries_dz.json)'}
-            </p>
-          </div>
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <p className="text-xs text-slate-500">Statut API Nager.Date</p>
-            <p className="text-sm font-bold text-slate-900 mt-1 font-mono-tabular">
-              {report.nagerStatus} ({report.nagerCount} entrées)
-            </p>
-          </div>
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <p className="text-xs text-slate-500">Total fusionné ({report.year})</p>
-            <p className="text-sm font-bold text-slate-900 mt-1 font-mono-tabular">
-              {report.mergedCount} jours fériés
-            </p>
-          </div>
+      {holidays.length === 0 ? (
+        <div className="text-center py-12">
+          <p className="text-gray-600">Aucun jour férié trouvé pour {year}</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {holidays.map((holiday) => {
+            const date = new Date(holiday.date);
+            const isUpcoming = date > new Date();
+
+            return (
+              <div
+                key={holiday.id}
+                className={`border rounded-lg p-4 ${
+                  isUpcoming
+                    ? 'bg-green-50 border-green-200'
+                    : 'bg-gray-50 border-gray-200'
+                }`}
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h3 className="font-semibold text-gray-900 mb-1">
+                      {holiday.name}
+                    </h3>
+                    <p className="text-sm text-gray-600">
+                      {date.toLocaleDateString('fr-FR', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                      })}
+                    </p>
+                    {holiday.is_national && (
+                      <span className="inline-block mt-2 px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded">
+                        National
+                      </span>
+                    )}
+                  </div>
+                  {isUpcoming && (
+                    <span className="text-green-600 font-semibold text-sm">
+                      À venir
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {error && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">{error}</div>
-      )}
-
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        {loading ? (
-          <div className="p-6 space-y-3">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-10 bg-slate-100 rounded animate-pulse" />
-            ))}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Événement (FR / AR)</th>
-                  <th className="py-3 px-4">Catégorie</th>
-                  <th className="py-3 px-4">Impact Salles</th>
-                  <th className="py-3 px-4">Source</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {report?.holidays.map((h) => (
-                  <tr key={h.date}>
-                    <td className="py-3 px-4 font-mono-tabular text-xs font-semibold text-slate-900">
-                      {h.date}
-                    </td>
-                    <td className="py-3 px-4">
-                      <p className="font-medium text-slate-900">{h.nameFr}</p>
-                      <p className="text-xs text-slate-500">{h.nameAr}</p>
-                    </td>
-                    <td className="py-3 px-4 text-xs font-mono-tabular text-slate-700">{h.type}</td>
-                    <td className="py-3 px-4 text-xs">
-                      {h.closeRoomsByDefault ? (
-                        <span className="text-red-700 font-medium">Fermeture par défaut</span>
-                      ) : (
-                        <span className="text-amber-700 font-medium">Tarif férié (+20 %)</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-xs font-mono-tabular text-slate-600">
-                      {h.source || 'LOCAL_JSON'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <div className="mt-8 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+        <h3 className="font-semibold text-gray-900 mb-2">ℹ️ Information</h3>
+        <p className="text-sm text-gray-700">
+          Les jours fériés entraînent une majoration de <strong>+20%</strong> sur le tarif horaire de base.
+          Les données proviennent de l'API Nager.Date et sont complétées localement.
+        </p>
       </div>
     </div>
   );

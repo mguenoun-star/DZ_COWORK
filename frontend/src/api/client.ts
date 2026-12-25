@@ -1,217 +1,414 @@
-import type { HolidayEntry, PriceBreakdown, ReservationStatus, UserRole } from '../domain/bookingRules';
+/**
+ * API Client for DZ-Cowork Backend
+ * Matches FastAPI backend endpoints
+ */
 
-export interface PublicUser {
-  id: string;
-  fullName: string;
+// ===== Types =====
+
+export type UserRole = 'ETUDIANT' | 'GESTIONNAIRE';
+
+export type RoomType = 
+  | 'SALLE_REUNION' 
+  | 'BUREAU_PRIVE' 
+  | 'ESPACE_COWORKING' 
+  | 'SALLE_FORMATION';
+
+export type ReservationStatus = 
+  | 'PENDING' 
+  | 'CONFIRMED' 
+  | 'CANCELLED' 
+  | 'COMPLETED';
+
+export interface User {
+  id: number;
   email: string;
+  full_name: string;
   role: UserRole;
-  createdAt: string;
+  created_at: string;
 }
 
-export type RoomType = 'OPEN_SPACE' | 'BOX_REVISION' | 'SALLE_REUNION' | 'LABO_TECH';
-
-export interface RoomDto {
-  id: string;
+export interface Room {
+  id: number;
   name: string;
-  roomType: RoomType;
+  room_type: RoomType;
   capacity: number;
-  hourlyRateDzd: number;
-  equipments: string[];
-  floorLabel: string;
-  closedOnHolidays: boolean;
-  isActive: boolean;
-  imageUrl: string | null;
+  hourly_rate: number;
   description: string | null;
+  is_available: boolean;
+  created_at: string;
 }
 
-export interface RoomAvailability extends RoomDto {
-  isAvailable: boolean;
-  conflictReason: string | null;
-  priceBreakdown: PriceBreakdown | null;
-  bookedSlotsForDay: Array<{ startAt: string; endAt: string; status: string }>;
-}
-
-export interface ReservationDto {
-  id: string;
-  userId: string;
-  roomId: string;
-  startAt: string;
-  endAt: string;
+export interface Reservation {
+  id: number;
+  user_id: number;
+  room_id: number;
+  start_time: string;
+  end_time: string;
+  total_price: number;
   status: ReservationStatus;
-  basePriceDzd: number;
-  discountRate: number;
-  finalPriceDzd: number;
-  pricingNotes: string[];
-  purpose: string | null;
-  createdAt: string;
-  roomName?: string;
-  roomType?: RoomType;
-  userName?: string;
-  userEmail?: string;
+  created_at: string;
 }
 
-export interface HolidaySyncReport {
-  year: number;
-  source: 'NAGER_AND_LOCAL' | 'LOCAL_FALLBACK';
-  nagerStatus: 'OK' | 'TIMEOUT_OR_ERROR' | 'DISABLED';
-  nagerCount: number;
-  localCount: number;
-  mergedCount: number;
-  syncedAt: string;
-  holidays: HolidayEntry[];
+export interface PriceBreakdown {
+  base_price: number;
+  off_peak_discount: number;
+  university_email_discount: number;
+  weekend_surcharge: number;
+  holiday_surcharge: number;
+  final_price: number;
+  duration_hours: number;
+  hourly_rate: number;
+  applied_discounts: string[];
+  applied_surcharges: string[];
 }
 
-export class ApiClientError extends Error {
-  public readonly status: number;
-  public readonly code: string;
+export interface PublicHoliday {
+  id: number;
+  date: string;
+  name: string;
+  is_national: boolean;
+}
 
-  constructor(message: string, status: number, code: string) {
+// ===== Auth Responses =====
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+// ===== API Error =====
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public detail?: string
+  ) {
     super(message);
-    this.status = status;
-    this.code = code;
+    this.name = 'ApiError';
   }
 }
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+// ===== API Client =====
 
-async function request<T>(
-  path: string,
-  options: RequestInit & { token?: string | null } = {}
-): Promise<T> {
-  const { token, headers, ...rest } = options;
-  const reqHeaders = new Headers(headers);
-  if (!reqHeaders.has('Content-Type') && rest.body) {
-    reqHeaders.set('Content-Type', 'application/json');
-  }
-  if (token) {
-    reqHeaders.set('Authorization', `Bearer ${token}`);
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
+
+class APIClient {
+  private baseURL: string;
+
+  constructor(baseURL: string) {
+    this.baseURL = baseURL;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...rest,
-    headers: reqHeaders,
-  });
+  private async request<T>(
+    endpoint: string,
+    options: RequestInit = {},
+    token?: string | null
+  ): Promise<T> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
 
-  const text = await res.text();
-  let data: unknown = {};
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    data = {};
+    // Add custom headers
+    if (options.headers) {
+      const customHeaders = new Headers(options.headers);
+      customHeaders.forEach((value, key) => {
+        headers[key] = value;
+      });
+    }
+
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    try {
+      const response = await fetch(`${this.baseURL}${endpoint}`, {
+        ...options,
+        headers,
+      });
+
+      let data: any = null;
+      const contentType = response.headers.get('content-type');
+      
+      if (contentType && contentType.includes('application/json')) {
+        data = await response.json();
+      }
+
+      if (!response.ok) {
+        throw new ApiError(
+          data?.detail || `HTTP ${response.status}`,
+          response.status,
+          data?.detail
+        );
+      }
+
+      return data as T;
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      throw new ApiError(
+        error instanceof Error ? error.message : 'Network error',
+        0
+      );
+    }
   }
 
-  if (!res.ok) {
-    const errObj = (data as { error?: { message?: string; code?: string } })?.error;
-    throw new ApiClientError(
-      errObj?.message || `Erreur HTTP ${res.status}`,
-      res.status,
-      errObj?.code || 'HTTP_ERROR'
+  // ===== Auth Endpoints =====
+
+  async register(
+    email: string,
+    full_name: string,
+    password: string,
+    role: UserRole = 'ETUDIANT'
+  ): Promise<TokenResponse> {
+    return this.request<TokenResponse>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, full_name, password, role }),
+    });
+  }
+
+  async login(email: string, password: string): Promise<TokenResponse> {
+    return this.request<TokenResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+  }
+
+  // ===== Room Endpoints =====
+
+  async listRooms(
+    skip: number = 0,
+    limit: number = 100,
+    available_only: boolean = false
+  ): Promise<Room[]> {
+    const params = new URLSearchParams({
+      skip: skip.toString(),
+      limit: limit.toString(),
+      available_only: available_only.toString(),
+    });
+    return this.request<Room[]>(`/rooms?${params}`);
+  }
+
+  async getRoom(roomId: number): Promise<Room> {
+    return this.request<Room>(`/rooms/${roomId}`);
+  }
+
+  async createRoom(roomData: {
+    name: string;
+    room_type: RoomType;
+    capacity: number;
+    hourly_rate: number;
+    description?: string;
+  }, token: string): Promise<Room> {
+    return this.request<Room>('/rooms', {
+      method: 'POST',
+      body: JSON.stringify(roomData),
+    }, token);
+  }
+
+  async updateRoom(
+    roomId: number,
+    roomData: Partial<Room>,
+    token: string
+  ): Promise<Room> {
+    return this.request<Room>(`/rooms/${roomId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(roomData),
+    }, token);
+  }
+
+  async deleteRoom(roomId: number, token: string): Promise<void> {
+    return this.request<void>(`/rooms/${roomId}`, {
+      method: 'DELETE',
+    }, token);
+  }
+
+  // ===== Reservation Endpoints =====
+
+  async createReservation(
+    roomId: number,
+    start_time: string,
+    end_time: string,
+    token: string
+  ): Promise<{ reservation: Reservation; price_breakdown: PriceBreakdown }> {
+    return this.request<{ reservation: Reservation; price_breakdown: PriceBreakdown }>(
+      '/reservations',
+      {
+        method: 'POST',
+        body: JSON.stringify({ room_id: roomId, start_time, end_time }),
+      },
+      token
     );
   }
 
-  return data as T;
+  async getMyReservations(
+    include_past: boolean = false,
+    token: string
+  ): Promise<Reservation[]> {
+    const params = new URLSearchParams({
+      include_past: include_past.toString(),
+    });
+    return this.request<Reservation[]>(`/reservations/my-reservations?${params}`, {}, token);
+  }
+
+  async getReservation(reservationId: number, token: string): Promise<Reservation> {
+    return this.request<Reservation>(`/reservations/${reservationId}`, {}, token);
+  }
+
+  async updateReservationStatus(
+    reservationId: number,
+    status: ReservationStatus,
+    token: string
+  ): Promise<Reservation> {
+    return this.request<Reservation>(
+      `/reservations/${reservationId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+      token
+    );
+  }
+
+  async cancelReservation(reservationId: number, token: string): Promise<void> {
+    return this.request<void>(`/reservations/${reservationId}`, {
+      method: 'DELETE',
+    }, token);
+  }
+
+  async checkAvailability(
+    roomId: number,
+    start_time: string,
+    end_time: string
+  ): Promise<{ available: boolean; message: string }> {
+    return this.request<{ available: boolean; message: string }>(
+      '/reservations/check-availability',
+      {
+        method: 'POST',
+        body: JSON.stringify({ room_id: roomId, start_time, end_time }),
+      }
+    );
+  }
+
+  async getPricePreview(
+    roomId: number,
+    start_time: string,
+    end_time: string,
+    token: string
+  ): Promise<PriceBreakdown> {
+    return this.request<PriceBreakdown>(
+      '/reservations/price-preview',
+      {
+        method: 'POST',
+        body: JSON.stringify({ room_id: roomId, start_time, end_time }),
+      },
+      token
+    );
+  }
+
+  async getRoomReservations(
+    roomId: number,
+    start_date?: string,
+    end_date?: string,
+    token?: string
+  ): Promise<Reservation[]> {
+    const params = new URLSearchParams();
+    if (start_date) params.set('start_date', start_date);
+    if (end_date) params.set('end_date', end_date);
+    return this.request<Reservation[]>(
+      `/reservations/room/${roomId}?${params}`,
+      {},
+      token
+    );
+  }
+
+  // ===== Holiday Endpoints =====
+
+  async listHolidays(year: number = 2026): Promise<{
+    holidays: PublicHoliday[];
+    year: number;
+    country_code: string;
+  }> {
+    return this.request<{
+      holidays: PublicHoliday[];
+      year: number;
+      country_code: string;
+    }>(`/holidays?year=${year}`);
+  }
+
+  async syncHolidays(year: number, token: string): Promise<{
+    total_holidays: number;
+    new_holidays: number;
+    updated_holidays: number;
+    success: boolean;
+    message: string;
+  }> {
+    return this.request<{
+      total_holidays: number;
+      new_holidays: number;
+      updated_holidays: number;
+      success: boolean;
+      message: string;
+    }>(`/holidays/sync?year=${year}`, {
+      method: 'POST',
+    }, token);
+  }
 }
 
-export const api = {
-  health: () =>
-    request<{ status: string; database: { ok: boolean; mode: string; latencyMs: number } }>('/health'),
+// Export singleton instance
+export const api = new APIClient(API_BASE_URL);
 
-  login: (email: string, password: string) =>
-    request<{ token: string; user: PublicUser }>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    }),
+// Helper to format dates for API
+export function formatDateTimeForAPI(date: Date): string {
+  return date.toISOString();
+}
 
-  register: (fullName: string, email: string, password: string) =>
-    request<{ token: string; user: PublicUser }>('/api/auth/register', {
-      method: 'POST',
-      body: JSON.stringify({ fullName, email, password }),
-    }),
+// Helper to parse API dates
+export function parseDateFromAPI(dateString: string): Date {
+  return new Date(dateString);
+}
 
-  searchAvailability: (
-    params: {
-      startAt: string;
-      endAt: string;
-      minCapacity?: number;
-      roomType?: string;
-    },
-    token?: string | null
-  ) => {
-    const qs = new URLSearchParams({
-      startAt: params.startAt,
-      endAt: params.endAt,
-    });
-    if (params.minCapacity && params.minCapacity > 1) {
-      qs.set('minCapacity', String(params.minCapacity));
-    }
-    if (params.roomType && params.roomType !== 'ALL') {
-      qs.set('roomType', params.roomType);
-    }
-    return request<{
-      startAt: string;
-      endAt: string;
-      holiday: { date: string; nameFr: string; nameAr: string; closeRoomsByDefault: boolean } | null;
-      rooms: RoomAvailability[];
-    }>(`/api/rooms/availability?${qs.toString()}`, { token });
-  },
+// Helper to format DZD currency
+export function formatDZD(amount: number): string {
+  return new Intl.NumberFormat('fr-DZ', {
+    style: 'currency',
+    currency: 'DZD',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
 
-  listRooms: (token?: string | null, includeInactive = false) =>
-    request<{ rooms: RoomDto[] }>(`/api/rooms${includeInactive ? '?includeInactive=true' : ''}`, {
-      token,
-    }),
+// Helper to get room type label
+export function getRoomTypeLabel(roomType: RoomType): string {
+  const labels: Record<RoomType, string> = {
+    SALLE_REUNION: 'Salle de Réunion',
+    BUREAU_PRIVE: 'Bureau Privé',
+    ESPACE_COWORKING: 'Espace Coworking',
+    SALLE_FORMATION: 'Salle de Formation',
+  };
+  return labels[roomType] || roomType;
+}
 
-  createRoom: (payload: Omit<RoomDto, 'id'>, token: string) =>
-    request<{ room: RoomDto }>('/api/rooms', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-      token,
-    }),
+// Helper to get status label
+export function getStatusLabel(status: ReservationStatus): string {
+  const labels: Record<ReservationStatus, string> = {
+    PENDING: 'En attente',
+    CONFIRMED: 'Confirmée',
+    CANCELLED: 'Annulée',
+    COMPLETED: 'Terminée',
+  };
+  return labels[status] || status;
+}
 
-  updateRoom: (id: string, payload: Partial<RoomDto>, token: string) =>
-    request<{ room: RoomDto }>(`/api/rooms/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-      token,
-    }),
-
-  deleteRoom: (id: string, token: string) =>
-    request<{ deleted: boolean }>(`/api/rooms/${id}`, {
-      method: 'DELETE',
-      token,
-    }),
-
-  createReservation: (
-    payload: { roomId: string; startAt: string; endAt: string; purpose?: string },
-    token: string
-  ) =>
-    request<{ reservation: ReservationDto }>('/api/reservations', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-      token,
-    }),
-
-  myReservations: (token: string) =>
-    request<{ activeCount: number; maxQuota: number; reservations: ReservationDto[] }>(
-      '/api/reservations/mine',
-      { token }
-    ),
-
-  allReservations: (token: string) =>
-    request<{ reservations: ReservationDto[] }>('/api/reservations', { token }),
-
-  cancelReservation: (id: string, token: string) =>
-    request<{ reservation: ReservationDto }>(`/api/reservations/${id}/cancel`, {
-      method: 'PATCH',
-      token,
-    }),
-
-  transitionReservationStatus: (id: string, status: ReservationStatus, token: string) =>
-    request<{ reservation: ReservationDto }>(`/api/reservations/${id}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-      token,
-    }),
-
-  getHolidays: (year: number, refresh = false) =>
-    request<HolidaySyncReport>(`/api/holidays?year=${year}${refresh ? '&refresh=1' : ''}`),
-};
+// Helper to get status color
+export function getStatusColor(status: ReservationStatus): string {
+  const colors: Record<ReservationStatus, string> = {
+    PENDING: 'yellow',
+    CONFIRMED: 'green',
+    CANCELLED: 'red',
+    COMPLETED: 'gray',
+  };
+  return colors[status] || 'gray';
+}

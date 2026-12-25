@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { api, type PublicUser } from '../api/client';
-import { MAX_ACTIVE_RESERVATIONS } from '../domain/bookingRules';
+import { api, type User } from '../api/client';
+
+const MAX_ACTIVE_RESERVATIONS = 2;
 
 interface AuthContextValue {
-  user: PublicUser | null;
+  user: User | null;
   token: string | null;
   activeCount: number;
   maxQuota: number;
@@ -11,13 +12,14 @@ interface AuthContextValue {
   register: (fullName: string, email: string, password: string) => Promise<void>;
   logout: () => void;
   refreshQuota: (overrideToken?: string) => Promise<void>;
+  isManager: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   // JWT token is kept strictly in React memory (never persisted in localStorage/sessionStorage)
-  const [user, setUser] = useState<PublicUser | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [activeCount, setActiveCount] = useState<number>(0);
 
@@ -29,8 +31,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       try {
-        const res = await api.myReservations(activeToken);
-        setActiveCount(res.activeCount);
+        const reservations = await api.getMyReservations(false, activeToken);
+        // Count only PENDING and CONFIRMED reservations
+        const active = reservations.filter(
+          r => r.status === 'PENDING' || r.status === 'CONFIRMED'
+        ).length;
+        setActiveCount(active);
       } catch {
         // Ignore transient quota sync error
       }
@@ -40,19 +46,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.login(email, password);
-    setToken(res.token);
+    setToken(res.access_token);
     setUser(res.user);
     try {
-      const mine = await api.myReservations(res.token);
-      setActiveCount(mine.activeCount);
+      const reservations = await api.getMyReservations(false, res.access_token);
+      const active = reservations.filter(
+        r => r.status === 'PENDING' || r.status === 'CONFIRMED'
+      ).length;
+      setActiveCount(active);
     } catch {
       setActiveCount(0);
     }
   }, []);
 
   const register = useCallback(async (fullName: string, email: string, password: string) => {
-    const res = await api.register(fullName, email, password);
-    setToken(res.token);
+    const res = await api.register(email, fullName, password);
+    setToken(res.access_token);
     setUser(res.user);
     setActiveCount(0);
   }, []);
@@ -62,6 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setActiveCount(0);
   }, []);
+
+  const isManager = user?.role === 'GESTIONNAIRE';
 
   return (
     <AuthContext.Provider
@@ -74,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         refreshQuota,
+        isManager,
       }}
     >
       {children}
