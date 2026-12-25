@@ -11,4 +11,4 @@ build/
 *.egg-info/
 
 # Ignorer les migrations Alembic (pour l'instant)
-alembic/versions/
+migrations/versions/
